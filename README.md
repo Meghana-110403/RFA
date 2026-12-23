@@ -17,7 +17,7 @@ It is plain HTML, CSS and JavaScript with no build step. Recipes come from the [
 - Search by dish, cuisine, diet and cooking time
 - Ingredient amounts that adjust to the number of servings
 - Cooking mode: one step at a time, with timers taken from the recipe text
-- Saved recipes, kept in full in the browser
+- Saved recipes, kept in the browser as an ID, title and image, as Spoonacular's terms require
 - Links to any search or recipe
 - Four colour palettes and a 3D crocus that respects the reduced motion setting
 

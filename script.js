@@ -484,8 +484,6 @@ async function showRecipe(id) {
         const r = await api(`/recipes/${id}/information`, { includeNutrition: true }, call.signal);
         if (call.signal.aborted) return;
         fullRecipes.set(id, r);
-        // Recipes saved before full saving existed are completed the first time they are opened
-        if (isSaved(id)) setSaved(saved.map(s => s.id === id ? slim(r) : s));
         renderRecipe(r);
     } catch (err) {
         if (err.name === 'AbortError') return;
@@ -553,8 +551,22 @@ function renderRecipe(r) {
         ['Fat', nutrient('Fat')], ['Carbs', nutrient('Carbohydrates')],
     ]);
     $('mNutrition').hidden = !$('mNutrFacts').children.length;
+    renderCredit(r);
     $('mBody').hidden = false;
     syncCook();   // a reload in the middle of cooking lands back on the same step
+}
+
+// Spoonacular requires every recipe to name and link its original website
+function renderCredit(r) {
+    let url = null;
+    try { url = new URL(r.sourceUrl); } catch { /* no address supplied */ }
+    const name = r.sourceName || r.creditsText || url?.hostname.replace(/^www\./, '');
+    $('mCredit').hidden = !name;
+    if (!name) return;
+    const linked = url && /^https?:$/.test(url.protocol);
+    const credit = el(linked ? 'a' : 'span', '', name);
+    if (linked) Object.assign(credit, { href: url.href, target: '_blank', rel: 'noopener' });
+    $('mCredit').replaceChildren('Recipe from ', credit);
 }
 
 function firstSentences(text, limit) {
@@ -691,28 +703,19 @@ document.querySelectorAll('dialog').forEach(d => {
 function loadSaved() {
     try {
         const list = JSON.parse(localStorage.getItem('saffron_saved') || '[]');
-        return Array.isArray(list) ? list : [];
+        if (!Array.isArray(list)) return [];
+        const kept = list.filter(r => r?.id).map(slim);
+        // Clear out the full copies that earlier versions stored
+        if (list.some(r => r?.extendedIngredients)) localStorage.setItem('saffron_saved', JSON.stringify(kept));
+        return kept;
     } catch { return []; }
 }
 
 function isSaved(id) { return saved.some(s => s.id === id); }
 
-// Keep what the recipe view shows and drop the rest, so hundreds fit in browser storage
-function slim(r) {
-    const { id, title, image, readyInMinutes, servings, cuisines, dishTypes, vegetarian, vegan, glutenFree,
-        dairyFree, cheap, spoonacularScore, healthScore, summary, instructions } = r;
-    const short = { id, title, image, readyInMinutes, servings, cuisines, dishTypes, vegetarian, vegan, glutenFree,
-        dairyFree, cheap, spoonacularScore, healthScore, summary };
-    if (!r.extendedIngredients) return short;   // only a preview so far
-    return {
-        ...short, instructions,
-        extendedIngredients: r.extendedIngredients.map(({ original, name }) => ({ original, name })),
-        analyzedInstructions: (r.analyzedInstructions || []).map(({ name, steps }) =>
-            ({ name, steps: steps.map(({ step }) => ({ step })) })),
-        nutrition: { nutrients: (r.nutrition?.nutrients || [])
-            .filter(n => ['Calories', 'Protein', 'Fat', 'Carbohydrates'].includes(n.name))
-            .map(({ name, amount, unit }) => ({ name, amount, unit })) },
-    };
+// Spoonacular's terms allow keeping only these three fields; the rest is fetched when opened
+function slim({ id, title, image }) {
+    return { id, title, image };
 }
 
 // Returns false, leaving the list as it was, if the browser refuses to store it
@@ -731,7 +734,7 @@ function toggleSave(recipe) {
     const before = saved, { id } = recipe;
     if (isSaved(id)) {
         if (setSaved(saved.filter(s => s.id !== id))) showToast('Removed from saved', () => setSaved(before));
-    } else if (setSaved([slim(fullRecipes.get(id) || recipe), ...saved])) {
+    } else if (setSaved([slim(recipe), ...saved])) {
         showToast('Recipe saved');
     }
 }
@@ -749,8 +752,7 @@ function syncSaved() {
         open.type = 'button';
         img.alt = '';
         setPhoto(img, r.image, '240x150');
-        text.append(el('strong', '', r.title),
-            el('small', '', [r.readyInMinutes && `${r.readyInMinutes} min`, r.cuisines?.[0]].filter(Boolean).join(', ')));
+        text.append(el('strong', '', r.title));
         open.append(img, text);
         open.addEventListener('click', () => navigate({ recipe: r.id, serves: '', cook: '' }));
         const remove = el('button', 'icon-btn', '✕');

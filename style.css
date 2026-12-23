@@ -390,9 +390,15 @@ dialog::backdrop { background: rgb(22 8 44 / .62); animation: fade .25s; }
 .saved-open img { flex: none; width: 84px; height: 62px; object-fit: cover; border-radius: 8px; background: var(--sunk); }
 .saved-open strong { display: block; font-weight: 600; line-height: 1.25; }
 .saved-open:hover strong { text-decoration: underline; }
-.saved-open small { font-size: .9375rem; color: var(--muted); }
 .saved-empty { color: var(--muted); max-width: 32ch; }
 .drawer > .btn-text { margin-top: 14px; }
+
+/* ── CREDITS ── */
+.credit { font-size: .9375rem; color: var(--muted); }
+.credit a { color: inherit; text-underline-offset: 3px; }
+.credit a:hover { color: var(--ink); }
+.recipe-body .credit { margin-top: 28px; }
+.footer { padding: 20px var(--gutter) 28px; border-top: 1px solid var(--line); }
 
 /* ── COOKING MODE ── */
 .cook {
