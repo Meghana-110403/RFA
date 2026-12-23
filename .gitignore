@@ -1,0 +1,10 @@
+# Holds the Spoonacular API key
+config.js
+.env*
+
+# Local backup of the first version; also contains the key
+original/
+
+node_modules/
+.DS_Store
+Thumbs.db

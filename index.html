@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="crocus">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Saffron, the world recipe finder</title>
+    <meta name="description" content="Search recipes from 15 world cuisines by dish, diet and cooking time.">
+    <meta name="theme-color" content="#cdb8f2">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%237e4cd0'%3E%3Cellipse cx='16' cy='9' rx='5' ry='9'/%3E%3Cellipse cx='16' cy='9' rx='5' ry='9' transform='rotate(120 16 16)'/%3E%3Cellipse cx='16' cy='9' rx='5' ry='9' transform='rotate(240 16 16)'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='4' fill='%23d6290f'/%3E%3C/svg%3E">
+    <script>
+        // Apply the stored palette before first paint
+        try {
+            const p = localStorage.getItem('saffron_palette');
+            if (['crocus', 'cardamom', 'paprika', 'nigella'].includes(p)) document.documentElement.dataset.palette = p;
+        } catch {}
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400..700&family=Rakkas&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="vendor/three.min.js" defer></script>
+    <script src="lids.js" defer></script>
+    <script src="config.js" defer></script>
+    <script src="script.js" defer></script>
+    <script src="cook.js" defer></script>
+    <script src="bloom.js" defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to recipes</a>
+
+    <header class="header">
+        <a class="brand" href="./">Saffron</a>
+        <div class="header-tools">
+            <fieldset class="palettes" id="palettes">
+                <legend class="sr-only">Colour palette</legend>
+                <label title="Crocus"><input type="radio" name="palette" value="crocus"><span class="swatch swatch-crocus"></span><span class="sr-only">Crocus</span></label>
+                <label title="Cardamom"><input type="radio" name="palette" value="cardamom"><span class="swatch swatch-cardamom"></span><span class="sr-only">Cardamom</span></label>
+                <label title="Paprika"><input type="radio" name="palette" value="paprika"><span class="swatch swatch-paprika"></span><span class="sr-only">Paprika</span></label>
+                <label title="Nigella (dark)"><input type="radio" name="palette" value="nigella"><span class="swatch swatch-nigella"></span><span class="sr-only">Nigella, dark</span></label>
+            </fieldset>
+            <button class="saved-toggle" id="savedToggle" type="button">
+                Saved <span class="saved-badge" id="savedBadge">0</span>
+            </button>
+        </div>
+    </header>
+
+    <section class="hero">
+        <div class="hero-copy">
+            <h1 class="hero-title">Find your next favourite dish</h1>
+            <form class="search-row" id="searchForm" role="search">
+                <label class="sr-only" for="searchInput">Dish or ingredient</label>
+                <input type="search" id="searchInput" class="search-input" placeholder="Dish or ingredient" autocomplete="off" enterkeyhint="search">
+                <button class="btn btn-accent" type="submit">Search</button>
+            </form>
+            <p class="hero-suggestions">
+                Or go straight to
+                <button type="button" class="sug-btn" data-q="spaghetti carbonara">carbonara</button>,
+                <button type="button" class="sug-btn" data-q="butter chicken">butter chicken</button>,
+                <button type="button" class="sug-btn" data-q="pad thai">pad thai</button>,
+                <button type="button" class="sug-btn" data-q="tacos">tacos</button>,
+                <button type="button" class="sug-btn" data-q="ramen">ramen</button>,
+                <button type="button" class="sug-btn" data-q="tiramisu">tiramisu</button> or
+                <button type="button" class="sug-btn" data-q="shakshuka">shakshuka</button>.
+            </p>
+        </div>
+        <div class="bloom" id="bloom" aria-hidden="true"></div>
+    </section>
+
+    <main class="main" id="main" tabindex="-1">
+        <section class="shelf" id="shelf" aria-labelledby="shelfTitle">
+            <h2 class="shelf-title" id="shelfTitle">Open a tin, pick a cuisine</h2>
+            <div class="tins" id="tins"></div>
+        </section>
+
+        <form class="filters" id="filters" aria-label="Filter recipes">
+            <label class="field">Diet
+                <select id="dietSelect">
+                    <option value="">Any diet</option>
+                    <option value="vegetarian">Vegetarian</option>
+                    <option value="vegan">Vegan</option>
+                    <option value="gluten free">Gluten-free</option>
+                    <option value="ketogenic">Keto</option>
+                    <option value="paleo">Paleo</option>
+                    <option value="dairy free">Dairy-free</option>
+                </select>
+            </label>
+            <label class="field">Ready in
+                <select id="timeSelect">
+                    <option value="">Any time</option>
+                    <option value="15">15 minutes or less</option>
+                    <option value="30">30 minutes or less</option>
+                    <option value="45">45 minutes or less</option>
+                    <option value="60">1 hour or less</option>
+                </select>
+            </label>
+            <label class="field">Sort by
+                <select id="sortSelect">
+                    <option value="popularity">Most popular</option>
+                    <option value="healthiness">Healthiest</option>
+                    <option value="time">Quickest</option>
+                    <option value="random">Surprise me</option>
+                </select>
+            </label>
+            <button class="btn-text" id="resetBtn" type="button" hidden>Clear everything</button>
+        </form>
+
+        <section class="results" id="results" aria-label="Recipes" hidden>
+            <div class="results-meta" id="resultsMeta">
+                <h2 class="results-title" id="resultsTitle" tabindex="-1"></h2>
+                <p class="results-info" id="resultsInfo" role="status"></p>
+            </div>
+            <div class="message" id="message" hidden>
+                <h3 id="messageTitle"></h3>
+                <p id="messageText"></p>
+                <button class="btn btn-accent" id="messageBtn" type="button"></button>
+            </div>
+            <div class="recipe-grid" id="recipeGrid"></div>
+            <div class="load-more-wrap" id="loadMoreWrap" hidden>
+                <button class="btn btn-accent" id="loadMoreBtn" type="button">Load more recipes</button>
+            </div>
+        </section>
+    </main>
+
+    <dialog class="drawer" id="savedPanel" aria-labelledby="savedTitle">
+        <div class="drawer-head">
+            <h2 id="savedTitle">Saved recipes</h2>
+            <button class="icon-btn" type="button" data-close aria-label="Close saved recipes">✕</button>
+        </div>
+        <ul class="saved-list" id="savedList"></ul>
+        <p class="saved-empty" id="savedEmpty">Nothing saved yet. Press the heart on any recipe to keep it here.</p>
+        <button class="btn-text" id="clearSavedBtn" type="button">Clear saved recipes</button>
+    </dialog>
+
+    <dialog class="recipe" id="recipeModal" aria-labelledby="mTitle">
+        <button class="icon-btn recipe-close" type="button" data-close aria-label="Close recipe">✕</button>
+        <div class="recipe-top">
+            <div class="recipe-photo"><img id="mImg" alt=""></div>
+            <div class="recipe-intro">
+                <h2 class="recipe-title" id="mTitle"></h2>
+                <p class="recipe-kind" id="mKind"></p>
+                <dl class="facts" id="mStats"></dl>
+                <div class="recipe-cta" id="mActions" hidden>
+                    <button class="btn btn-accent" id="mCookBtn" type="button">Start cooking</button>
+                    <button class="btn btn-line" id="mSaveBtn" type="button">Save recipe</button>
+                    <button class="btn btn-line" id="mShareBtn" type="button">Share</button>
+                </div>
+            </div>
+        </div>
+        <div class="recipe-body" id="mBody" hidden>
+            <p class="recipe-summary" id="mSummary"></p>
+            <div class="recipe-cols">
+                <section>
+                    <div class="ingr-head">
+                        <h3>Ingredients</h3>
+                        <div class="servings" id="mServings" role="group" aria-label="Servings">
+                            <button class="icon-btn" type="button" data-step="-1" aria-label="Fewer servings">−</button>
+                            <output id="mServingsOut"></output>
+                            <button class="icon-btn" type="button" data-step="1" aria-label="More servings">+</button>
+                        </div>
+                    </div>
+                    <ul class="ingr-list" id="mIngredients"></ul>
+                </section>
+                <section>
+                    <h3>Method</h3>
+                    <ol class="steps" id="mSteps"></ol>
+                </section>
+            </div>
+            <section class="nutrition" id="mNutrition">
+                <h3>Nutrition per serving</h3>
+                <dl class="facts" id="mNutrFacts"></dl>
+            </section>
+        </div>
+    </dialog>
+
+    <dialog class="cook" id="cookMode" aria-labelledby="cookTitle">
+        <header class="cook-head">
+            <h2 id="cookTitle"></h2>
+            <button class="btn btn-line" type="button" data-close>Stop cooking</button>
+        </header>
+        <div class="cook-progress" id="cookProgress" aria-hidden="true"></div>
+        <div class="cook-main">
+            <div class="cook-step" id="cookStep">
+                <div aria-live="polite">
+                    <p class="cook-count" id="cookCount"></p>
+                    <h3 class="cook-section" id="cookSection"></h3>
+                    <p class="cook-text" id="cookText"></p>
+                </div>
+                <div class="cook-timers" id="cookTimers"></div>
+            </div>
+            <details class="cook-ingredients">
+                <summary>Ingredients</summary>
+                <ul id="cookIngredients"></ul>
+            </details>
+        </div>
+        <ul class="running-timers" id="runningTimers" aria-label="Running timers"></ul>
+        <footer class="cook-nav">
+            <button class="btn btn-line" id="cookBack" type="button">Previous step</button>
+            <button class="btn btn-accent" id="cookNext" type="button">Next step</button>
+        </footer>
+    </dialog>
+
+    <div class="toast" id="toast" popover="manual" role="status">
+        <span id="toastText"></span>
+        <button class="btn-text" id="toastUndo" type="button" hidden>Undo</button>
+    </div>
+</body>
+</html>
