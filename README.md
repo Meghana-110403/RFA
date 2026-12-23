@@ -31,9 +31,10 @@ Recipes that arrive without a method or measurements are left out of search resu
 | `script.js` | Search, recipes, saved recipes and links |
 | `cook.js` | Cooking mode and timers |
 | `bloom.js` | The 3D crocus |
+| `api/` | Server functions that keep the API key private online |
 | `lids.js` | Cuisine illustrations |
 | `vendor/three.min.js` | [Three.js](https://threejs.org) r160 (MIT licence) |
 
-## Before hosting it publicly
+## Deploy to Vercel
 
-Anything the browser loads can be read by visitors, including `config.js`. A public site needs a small server that holds the key and passes requests on to Spoonacular. Check Spoonacular's terms on attribution and on storing recipe data too.
+Import the repository in Vercel with the default settings and add an environment variable named `SPOONACULAR_API_KEY`. The functions in `api/` add the key to each request, so visitors never see it.

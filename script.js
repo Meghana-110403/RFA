@@ -2,11 +2,10 @@
    SAFFRON, world recipe finder | script.js
    Powered by the Spoonacular API: https://spoonacular.com/food-api
 
-   The key lives in config.js (see config.example.js). Browsers can still
-   read it there, so before going live move it behind a small server.
+   On this computer the key comes from config.js (see config.example.js).
+   Online, requests go through the functions in api/, which keep it secret.
    ============================================================ */
 
-const API_KEY  = window.SAFFRON_API_KEY || '';   // set in config.js, which Git ignores
 const BASE     = 'https://api.spoonacular.com';
 const PER_PAGE = 12;
 
@@ -133,6 +132,20 @@ document.querySelector('.skip-link').addEventListener('click', e => {
 // ============================================================
 // API
 // ============================================================
+const ON_THIS_COMPUTER = location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(location.hostname);
+const localKey = !ON_THIS_COMPUTER ? Promise.resolve('') : new Promise(done => {
+    const tag = el('script');
+    tag.src = 'config.js';
+    tag.onload = tag.onerror = () => done(window.SAFFRON_API_KEY || '');
+    document.head.append(tag);
+});
+
+function requestUrl(key, path, query) {
+    if (key) return `${BASE}${path}?apiKey=${key}&${query}`;
+    const id = path.match(/^\/recipes\/(\d+)\/information$/)?.[1];
+    return id ? `/api/recipe?id=${id}` : `/api/search?${query}`;
+}
+
 const cache = new Map();   // repeat views cost none of the daily quota
 
 async function api(path, params, signal) {
@@ -140,10 +153,11 @@ async function api(path, params, signal) {
     const cacheKey = `${path}?${query}`;
     if (cache.has(cacheKey)) return cache.get(cacheKey);
 
-    if (!API_KEY) throw new Error('No Spoonacular API key found. Copy config.example.js to config.js and add your key.');
+    const key = await localKey;
+    if (!key && location.protocol === 'file:') throw new Error('No Spoonacular API key found. Copy config.example.js to config.js and add your key.');
     let res;
     try {
-        res = await fetch(`${BASE}${path}?apiKey=${API_KEY}&${query}`, { signal });
+        res = await fetch(requestUrl(key, path, query), { signal });
     } catch (err) {
         if (err.name === 'AbortError') throw err;
         throw new Error('Could not reach the recipe service. Check your connection, then try again.');
@@ -151,7 +165,7 @@ async function api(path, params, signal) {
     if (res.status === 402 || res.status === 429) {
         throw new Error('The recipe service has reached its request limit. The daily allowance resets at midnight UTC.');
     }
-    if (res.status === 401) throw new Error('The Spoonacular API key in config.js was rejected. Check that it is correct.');
+    if (res.status === 401) throw new Error('The Spoonacular API key was rejected. Check that it is correct.');
     if (res.status === 404) throw new Error('This recipe is not in the recipe service. The link may be wrong or out of date.');
     if (!res.ok) throw new Error(`The recipe service returned an error (${res.status}). Try again in a moment.`);
 
